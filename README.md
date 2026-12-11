@@ -18,6 +18,8 @@ The rest of the README is AI slop, as is all of the code.
 
 ---
 
+> **Research Notes:** See [`RESEARCH.md`](RESEARCH.md) for the mathematical details behind the exact solver, certified 72-card bounds & impossibility proofs (Focus-Fire Obstruction, Quad-4 Fork ALP Impossibility), Brown–Smith–Sun Information Relaxation regret bounds, and what was tried vs. what shipped.
+
 ## Detailed Rules & Notation `(V, L, B, K, C)`
 
 A generalized 2-player Punto ruleset is parameterized by five integers `(V, L, B, K, C)`:
@@ -111,6 +113,7 @@ Open the printed URL (`http://localhost:8000/` or `http://<your-lan-ip>:8000/` o
 ```text
 punto-public/
 ├── README.md
+├── RESEARCH.md                    # Math, solver theorems, certified bounds, AI & regret research notes
 ├── server.py                      # Zero-dependency web server & AI backend
 ├── solver/
 │   ├── build.sh / Makefile        # Builds unified psolve + specialized 4x4 L=3 builds
