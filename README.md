@@ -4,6 +4,8 @@ Punto is a conceptually simple card game. Take some set of playing cards (eg: 1.
 
 Then alternately put down a card in an imaginary BxB grid. You must be adjacent to an existing card (initial move excluded). And can only cover an existing card if your cards value is higher. Get L cards in a row of the same suit to win.
 
+![Example 13-move Punto game ending in a 5-in-a-row win](docs/punto_demo.gif)
+
 You can vary B and L. But also the amount of values V, how often each value is duplicated K, and the amount of suits each player has C. The canonical game uses 72 cards: 9 values each duplicated in 4 colors. The goal is 5 in a row on a 6x6 board.
 
 Since there are so many variants of increasing difficulty the game is a nice benchmark for LLM's to solve. Can you completely solve any given variant within some compute allotement. Currently I had most success with Gemini Neon. You can see all the solved variants so far below.
