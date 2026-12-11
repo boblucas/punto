@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Punto — 2 spelers</title>
+<style>
+  :root {
+    --bg: #eef0f4;
+    --bg2: #e2e6ec;
+    --panel: #ffffff;
+    --panel2: #f3f4f7;
+    --line: #e4e7ec;
+    --line2: #d4d8e0;
+    --text: #1d2330;
+    --muted: #767c89;
+    --red: #e5484d;
+    --orange: #f0902b;
+    --blue: #3e7bef;
+    --green: #2aa55a;
+    --gold: #e0a008;
+    --accent: #4f6bed;
+    --accent-weak: rgba(79,107,237,.10);
+    --accent-weak2: rgba(79,107,237,.20);
+    --card: #181a20;
+    --mat: #dde3dd;
+    --cell: 60px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100vh;
+    background: linear-gradient(165deg, var(--bg), var(--bg2));
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 18px 16px 60px;
+  }
+  h1 {
+    font-size: 22px;
+    margin: 4px 0 14px;
+    letter-spacing: .5px;
+  }
+  h1 span { color: var(--muted); font-weight: 400; font-size: 15px; }
+
+  /* Scoreboard */
+  .scoreboard {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 12px;
+    align-items: stretch;
+    margin-bottom: 14px;
+  }
+  .pcard {
+    background: var(--panel);
+    border: 2px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: 0 2px 12px rgba(30,40,60,.06);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .pcard.active {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(255,210,74,.15);
+  }
+  .pcard .topline { display: flex; align-items: center; gap: 8px; }
+  .pcard input.name {
+    background: transparent;
+    border: none;
+    border-bottom: 1px dashed transparent;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 700;
+    width: 120px;
+    padding: 2px 0;
+  }
+  .pcard input.name:focus { outline: none; border-bottom-color: var(--muted); }
+  .swatches { display: flex; gap: 8px; margin-left: auto; }
+  .swatch { width: 13px; height: 13px; border-radius: 50%; box-shadow: 0 0 0 3px var(--card); }
+  .c-red { background: var(--red); }
+  .c-orange { background: var(--orange); }
+  .c-blue { background: var(--blue); }
+  .c-green { background: var(--green); }
+  .pcard .score { font-size: 34px; font-weight: 800; line-height: 1.1; margin-top: 6px; }
+  .pcard .meta { color: var(--muted); font-size: 12px; }
+  .ptype {
+    width: 100%;
+    margin-top: 10px;
+    background: var(--panel2);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 8px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .vs {
+    align-self: center;
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .roundinfo { text-align: center; color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+  .main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 760px) {
+    .main { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* Board — a soft "table mat" so the black cards pop */
+  .boardbox {
+    background: var(--mat);
+    border: 1px solid var(--line2);
+    border-radius: 20px;
+    padding: 22px;
+    display: flex;
+    min-width: 0;
+    overflow: auto;
+    box-shadow: inset 0 2px 12px rgba(0,0,0,.07);
+  }
+  .grid { display: grid; gap: 7px; flex: 0 0 auto; margin-inline: auto; }
+  @media (max-width: 760px) {
+    .boardbox { padding: 12px; --cell: clamp(36px, calc((100vw - 83px) / 6), 60px); }
+    .grid { gap: 5px; }
+  }
+  .cell {
+    width: var(--cell); height: var(--cell);
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    user-select: none;
+  }
+  .cell.empty { border-radius: 16%; }
+  .cell.legal.empty {
+    cursor: pointer;
+    background: var(--accent-weak);
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .cell.legal.empty:hover { background: var(--accent-weak2); }
+  .cell.legal.cover { cursor: pointer; }
+  .cell.legal.cover .face { box-shadow: 0 0 0 3px var(--accent), 0 2px 6px rgba(0,0,0,.3); }
+  .cell.legal.cover:hover .face { filter: brightness(1.12); }
+  .cell.win .face { box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(224,160,8,.65); }
+  .cell .stackbadge {
+    position: absolute; top: -5px; right: -5px; z-index: 2;
+    font-size: 10px; font-weight: 700; color: #fff;
+    background: #111; border: 1px solid rgba(255,255,255,.3);
+    border-radius: 8px; padding: 0 4px;
+  }
+  /* Card face: black tile with colored dice-dots (3x3, 180°-symmetric) */
+  .face {
+    width: 100%; height: 100%;
+    background: var(--card);
+    border-radius: 16%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    padding: 13%;
+    gap: 7%;
+    box-shadow: 0 2px 5px rgba(0,0,0,.28), inset 0 0 0 1px rgba(255,255,255,.05);
+  }
+  .face .pip { border-radius: 50%; }
+  .face .pip.on { box-shadow: inset 0 0 3px rgba(0,0,0,.4); }
+  .face.red    .pip.on { background: var(--red); }
+  .face.orange .pip.on { background: var(--orange); }
+  .face.blue   .pip.on { background: var(--blue); }
+  .face.green  .pip.on { background: var(--green); }
+  .face.big { border-radius: 18%; padding: 12%; }
+
+  /* Side panel */
+  .side { display: flex; flex-direction: column; gap: 14px; }
+  .sidebox {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: 0 2px 12px rgba(30,40,60,.06);
+  }
+  .turn-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+  .turn-name { font-size: 18px; font-weight: 800; margin: 2px 0 10px; }
+  .pending {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .bigcard { width: 78px; height: 78px; flex: 0 0 auto; }
+  .bigcard.placeholder {
+    border: 2px dashed var(--line2); border-radius: 18%;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-size: 14px;
+  }
+  .pending .desc { font-size: 13px; color: var(--muted); }
+  .pending .desc b { color: var(--text); }
+  .decks { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .msg { font-size: 13px; line-height: 1.45; min-height: 36px; color: var(--text); }
+  .log {
+    font-size: 11.5px;
+    color: var(--muted);
+    max-height: 120px;
+    overflow-y: auto;
+    line-height: 1.5;
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+    margin-top: 8px;
+  }
+  button {
+    font: inherit;
+    font-weight: 700;
+    border: none;
+    border-radius: 9px;
+    padding: 9px 14px;
+    cursor: pointer;
+    background: var(--panel2);
+    color: var(--text);
+    border: 1px solid var(--line);
+  }
+  button:hover { filter: brightness(1.12); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  details.rules { margin-top: 18px; background: var(--panel); border:1px solid var(--line); border-radius:12px; padding: 10px 14px; }
+  details.rules summary { cursor: pointer; font-weight: 700; }
+  details.rules ul { color: var(--muted); font-size: 13px; line-height: 1.6; }
+  details.rules a { color: var(--gold); }
+
+  /* Overlay */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(6,10,15,.72);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 20;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 28px 32px;
+    text-align: center;
+    max-width: 360px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  }
+  .modal h2 { margin: 0 0 8px; font-size: 24px; }
+  .modal p { color: var(--muted); margin: 0 0 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Punto <span>· 2-spelers variant · hot-seat</span></h1>
+
+  <div class="scoreboard">
+    <div class="pcard" id="pcard1">
+      <div class="topline">
+        <input class="name" id="name1" value="Speler 1" maxlength="14" aria-label="Naam speler 1">
+        <div class="swatches"><div class="swatch c-red"></div><div class="swatch c-orange"></div></div>
+      </div>
+      <div class="score" id="score1">0</div>
+      <div class="meta">gewonnen rondes</div>
+      <select class="ptype" id="ptype1" aria-label="Type speler 1">
+        <option value="human" selected>Mens</option>
+        <option value="server">Computer · Grandmaster AI</option>
+      </select>
+    </div>
+    <div class="vs">VS</div>
+    <div class="pcard" id="pcard2">
+      <div class="topline">
+        <input class="name" id="name2" value="Grandmaster AI" maxlength="14" aria-label="Naam speler 2">
+        <div class="swatches"><div class="swatch c-blue"></div><div class="swatch c-green"></div></div>
+      </div>
+      <div class="score" id="score2">0</div>
+      <div class="meta">gewonnen rondes</div>
+      <select class="ptype" id="ptype2" aria-label="Type speler 2">
+        <option value="human">Mens</option>
+        <option value="server" selected>Computer · Grandmaster AI</option>
+      </select>
+    </div>
+  </div>
+  <div class="roundinfo" id="roundinfo">Ronde 1 — wie als eerste 2 rondes wint, wint de match</div>
+
+  <div class="main">
+    <div class="boardbox">
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <div class="side">
+      <div class="sidebox">
+        <div class="turn-label">Aan de beurt</div>
+        <div class="turn-name" id="turnName">Speler 1</div>
+        <div class="pending">
+          <div class="bigcard placeholder" id="pendingCard">—</div>
+          <div class="desc" id="pendingDesc">Klik op een gemarkeerd vakje om te plaatsen.</div>
+        </div>
+        <div class="decks">
+          <span id="deck1">Stapel S1: 36</span>
+          <span id="deck2">Stapel S2: 36</span>
+        </div>
+      </div>
+
+      <div class="sidebox">
+        <div class="msg" id="msg"></div>
+        <div class="log" id="log"></div>
+      </div>
+
+      <div class="btnrow">
+        <button class="primary" id="newgame">Nieuw spel</button>
+      </div>
+    </div>
+  </div>
+
+  <details class="rules">
+    <summary>Spelregels (2 spelers)</summary>
+    <ul>
+      <li>Elke speler bestuurt <b>2 kleuren</b> (Speler 1: rood &amp; oranje · Speler 2: blauw &amp; groen). Elke kleur heeft de waarden 1–9, elk twee keer.</li>
+      <li>Op je beurt draai je je bovenste kaart om en je <b>moet</b> hem plaatsen: ofwel in een leeg vakje dat <b>aan een bestaande kaart grenst</b> (zij- of hoekcontact), ofwel <b>bovenop een kaart met een lagere waarde</b>.</li>
+      <li>Het speelveld is maximaal <b>6×6</b> groot.</li>
+      <li>Wie als eerste <b>5 kaarten van dezelfde kleur op een rij</b> heeft (horizontaal, verticaal of diagonaal) wint de ronde.</li>
+      <li>Na een gewonnen ronde gaat de hoogste kaart uit die rij <b>uit het spel</b> (handicap voor de winnaar).</li>
+      <li>Wie als eerste <b>2 rondes</b> wint, wint de match.</li>
+      <li>Huisregels van deze versie: als je je kaart nergens kwijt kunt, leg je hem af en is je beurt voorbij; lukt dat twee beurten op rij niemand, dan is de ronde gelijk en wordt hij overgespeeld. De startspeler wisselt elke ronde.</li>
+    </ul>
+    <p style="font-size:12px;color:var(--muted)">Bronnen: <a href="https://www.ultraboardgames.com/punto/game-rules.php" target="_blank" rel="noopener">UltraBoardGames</a> · <a href="https://gf-api.gamefactory-games.com/spielanleitungen/646214_en.pdf" target="_blank" rel="noopener">Game Factory (officiële regels, PDF)</a></p>
+  </details>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modalTitle"></h2>
+    <p id="modalText"></p>
+    <button class="primary" id="modalBtn"></button>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ---- Configuratie ----
+var COLORS = {
+  red:    { naam: "Rood",   cls: "c-red" },
+  orange: { naam: "Oranje", cls: "c-orange" },
+  blue:   { naam: "Blauw",  cls: "c-blue" },
+  green:  { naam: "Groen",  cls: "c-green" }
+};
+var PLAYER_COLORS = { 1: ["red", "orange"], 2: ["blue", "green"] };
+var MAX_SIZE = 6;          // speelveld maximaal 6x6
+var ROUNDS_TO_WIN = 2;     // eerste tot 2 gewonnen rondes
+var NEIGH8 = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+var WIN_DIRS = [[0,1],[1,0],[1,1],[1,-1]];
+
+// ---- Master-stapels (canoniek, per speler) ----
+function buildMaster(player) {
+  var cards = [];
+  PLAYER_COLORS[player].forEach(function (color) {
+    for (var v = 1; v <= 9; v++) {
+      cards.push({ color: color, value: v });
+      cards.push({ color: color, value: v });
+    }
+  });
+  return cards;
+}
+var MASTER = { 1: buildMaster(1), 2: buildMaster(2) };
+
+function shuffle(arr) {
+  for (var i = arr.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+
+// ---- Spelstatus ----
+var state = null;
+
+function newMatch() {
+  state = {
+    scores: { 1: 0, 2: 0 },
+    removed: { 1: [], 2: [] },   // kaarten definitief uit het spel
+    startingPlayer: 1,
+    round: 1,
+    decks: { 1: [], 2: [] },
+    board: new Map(),            // "r,c" -> stack (array, bovenste = laatste)
+    bbox: null,                  // {minR,maxR,minC,maxC}
+    current: 1,
+    pending: null,               // de omgedraaide kaart die geplaatst moet worden
+    legal: { empties: new Set(), covers: new Set() },
+    phase: "placing",            // placing | roundOver | matchOver
+    winCells: null,
+    noProgress: 0,
+    aiToken: 0,                  // invalideert verouderde computer-timers
+    log: []
+  };
+  hideOverlay();
+  startRound();
+}
+
+function remainingDeck(player) {
+  var rem = state.removed[player].map(function (x) { return { color: x.color, value: x.value }; });
+  var out = [];
+  MASTER[player].forEach(function (card) {
+    var idx = rem.findIndex(function (x) { return x.color === card.color && x.value === card.value; });
+    if (idx >= 0) { rem.splice(idx, 1); return; }
+    out.push({ color: card.color, value: card.value });
+  });
+  return out;
+}
+
+function startRound() {
+  state.aiToken++;             // annuleer eventuele lopende computer-timer
+  state.board = new Map();
+  state.bbox = null;
+  state.pending = null;
+  state.winCells = null;
+  state.noProgress = 0;
+  state.phase = "placing";
+  state.decks = { 1: shuffle(remainingDeck(1)), 2: shuffle(remainingDeck(2)) };
+  state.current = state.startingPlayer;
+  pushLog("— Ronde " + state.round + " begint. " + playerName(state.startingPlayer) + " mag starten.");
+  beginTurn();
+}
+
+function playerName(p) {
+  var el = document.getElementById("name" + p);
+  var n = el && el.value.trim();
+  return n || ("Speler " + p);
+}
+function colorsLabel(p) {
+  return PLAYER_COLORS[p].map(function (c) { return COLORS[c].naam; }).join("/");
+}
+function otherPlayer(p) { return p === 1 ? 2 : 1; }
+function topCard(key) {
+  var st = state.board.get(key);
+  return st ? st[st.length - 1] : null;
+}
+function topColorAt(r, c) {
+  var t = topCard(r + "," + c);
+  return t ? t.color : null;
+}
+
+// ---- Beurt opstarten (trekt kaart, regelt 'kan niet plaatsen') ----
+function beginTurn() {
+  while (true) {
+    if (state.phase !== "placing") { render(); return; }
+    var p = state.current;
+
+    if (state.decks[p].length === 0) {
+      pushLog(playerName(p) + " heeft geen kaarten meer — beurt over.");
+      if (registerNoProgress()) return;
+      state.current = otherPlayer(p);
+      continue;
+    }
+
+    state.pending = state.decks[p].pop();
+    state.legal = computeLegalMoves(state.pending);
+
+    if (state.legal.empties.size === 0 && state.legal.covers.size === 0) {
+      pushLog(playerName(p) + " kan de " + cardLabel(state.pending) + " nergens plaatsen — afgelegd.");
+      state.pending = null;
+      if (registerNoProgress()) return;
+      state.current = otherPlayer(p);
+      continue;
+    }
+
+    // Speelbaar: mens klikt, of de computer kiest een zet.
+    render();
+    maybeScheduleAI();
+    return;
+  }
+}
+
+// Verhoogt de teller voor 'geen voortgang'. Geeft true terug als de ronde gelijk eindigt.
+function registerNoProgress() {
+  state.noProgress++;
+  if (state.noProgress >= 2) {
+    endRoundDraw();
+    return true;
+  }
+  return false;
+}
+
+function computeLegalMoves(card) {
+  var empties = new Set();
+  var covers = new Set();
+
+  if (state.board.size === 0) {
+    empties.add("0,0");
+    return { empties: empties, covers: covers };
+  }
+
+  var bb = state.bbox;
+  state.board.forEach(function (stack, key) {
+    var parts = key.split(",");
+    var r = parseInt(parts[0], 10), c = parseInt(parts[1], 10);
+
+    // Bovenop een lagere kaart?
+    if (stack[stack.length - 1].value < card.value) covers.add(key);
+
+    // Aangrenzende lege vakjes?
+    for (var i = 0; i < NEIGH8.length; i++) {
+      var nr = r + NEIGH8[i][0], nc = c + NEIGH8[i][1];
+      var nk = nr + "," + nc;
+      if (state.board.has(nk) || empties.has(nk)) continue;
+      var minR = Math.min(bb.minR, nr), maxR = Math.max(bb.maxR, nr);
+      var minC = Math.min(bb.minC, nc), maxC = Math.max(bb.maxC, nc);
+      if ((maxR - minR + 1) <= MAX_SIZE && (maxC - minC + 1) <= MAX_SIZE) empties.add(nk);
+    }
+  });
+  return { empties: empties, covers: covers };
+}
+
+// ---- Een kaart plaatsen (klik) ----
+function placeAt(key) {
+  if (state.phase !== "placing" || !state.pending) return;
+  if (!state.legal.empties.has(key) && !state.legal.covers.has(key)) return;
+
+  var parts = key.split(",");
+  var r = parseInt(parts[0], 10), c = parseInt(parts[1], 10);
+  var wasEmpty = !state.board.has(key);
+  var card = state.pending;
+  var player = state.current;
+
+  var stack = state.board.get(key) || [];
+  stack.push(card);
+  state.board.set(key, stack);
+
+  if (wasEmpty) {
+    if (!state.bbox) {
+      state.bbox = { minR: r, maxR: r, minC: c, maxC: c };
+    } else {
+      state.bbox.minR = Math.min(state.bbox.minR, r);
+      state.bbox.maxR = Math.max(state.bbox.maxR, r);
+      state.bbox.minC = Math.min(state.bbox.minC, c);
+      state.bbox.maxC = Math.max(state.bbox.maxC, c);
+    }
+  }
+
+  pushLog(playerName(player) + " plaatst de " + cardLabel(card) +
+          (wasEmpty ? "" : " (bovenop)") + ".");
+
+  state.pending = null;
+  state.legal = { empties: new Set(), covers: new Set() };
+  state.noProgress = 0;
+
+  var win = findWin(r, c, card.color);
+  if (win) {
+    endRoundWin(player, win);
+    return;
+  }
+
+  state.current = otherPlayer(player);
+  beginTurn();
+}
+
+function findWin(r, c, color) {
+  for (var d = 0; d < WIN_DIRS.length; d++) {
+    var dr = WIN_DIRS[d][0], dc = WIN_DIRS[d][1];
+    var cells = [[r, c]];
+    var nr = r + dr, nc = c + dc;
+    while (topColorAt(nr, nc) === color) { cells.push([nr, nc]); nr += dr; nc += dc; }
+    nr = r - dr; nc = c - dc;
+    while (topColorAt(nr, nc) === color) { cells.unshift([nr, nc]); nr -= dr; nc -= dc; }
+    if (cells.length >= 5) return cells;
+  }
+  return null;
+}
+
+// ---- Einde ronde ----
+function endRoundWin(player, cells) {
+  state.scores[player]++;
+  state.winCells = cells;
+
+  // Hoogste kaart uit de winnende rij gaat uit het spel.
+  var best = null;
+  cells.forEach(function (cell) {
+    var t = topCard(cell[0] + "," + cell[1]);
+    if (!best || t.value > best.value) best = { color: t.color, value: t.value };
+  });
+  state.removed[player].push(best);
+
+  pushLog("🏆 " + playerName(player) + " wint ronde " + state.round +
+          " met 5 op een rij! De " + cardLabel(best) + " gaat uit het spel.");
+
+  if (state.scores[player] >= ROUNDS_TO_WIN) {
+    state.phase = "matchOver";
+    render();
+    showOverlay(playerName(player) + " wint! 🎉",
+      "Eindstand " + state.scores[1] + " – " + state.scores[2] + ". Goed gespeeld!",
+      "Nieuw spel", newMatch);
+  } else {
+    state.phase = "roundOver";
+    render();
+    showOverlay(playerName(player) + " wint ronde " + state.round,
+      "Stand: " + playerName(1) + " " + state.scores[1] + " – " + state.scores[2] + " " + playerName(2) + ".",
+      "Volgende ronde", nextRound);
+  }
+}
+
+function endRoundDraw() {
+  state.phase = "roundOver";
+  state.winCells = null;
+  pushLog("Geen van beiden kon nog plaatsen — ronde " + state.round + " is gelijk en wordt overgespeeld.");
+  render();
+  showOverlay("Gelijkspel", "Niemand kon nog een kaart plaatsen. Deze ronde wordt overgespeeld.",
+    "Opnieuw spelen", function () { state.startingPlayer = otherPlayer(state.startingPlayer); startRound(); });
+}
+
+function nextRound() {
+  state.round++;
+  state.startingPlayer = otherPlayer(state.startingPlayer);
+  hideOverlay();
+  startRound();
+}
+
+// ---- Logboek ----
+function cardLabel(card) {
+  return COLORS[card.color].naam + " " + card.value;
+}
+function pushLog(text) {
+  state.log.unshift(text);
+  if (state.log.length > 40) state.log.pop();
+}
+
+// ---- Rendering ----
+// Dice-dot patterns (cells 0..8). 180°-symmetric (i <-> 8-i); corners preferred over edges.
+var PIPS = {
+  1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8], 7: [0, 2, 3, 4, 5, 6, 8], 8: [0, 1, 2, 3, 5, 6, 7, 8],
+  9: [0, 1, 2, 3, 4, 5, 6, 7, 8]
+};
+function makeFace(color, value) {
+  var f = document.createElement("div");
+  f.className = "face " + color;
+  var on = {}; (PIPS[value] || []).forEach(function (i) { on[i] = 1; });
+  for (var i = 0; i < 9; i++) {
+    var d = document.createElement("div");
+    d.className = on[i] ? "pip on" : "pip";
+    f.appendChild(d);
+  }
+  return f;
+}
+
+function render() {
+  document.getElementById("score1").textContent = state.scores[1];
+  document.getElementById("score2").textContent = state.scores[2];
+  document.getElementById("roundinfo").textContent =
+    "Ronde " + state.round + " — wie als eerste " + ROUNDS_TO_WIN + " rondes wint, wint de match";
+  document.getElementById("deck1").textContent = "Stapel " + shortName(1) + ": " + state.decks[1].length;
+  document.getElementById("deck2").textContent = "Stapel " + shortName(2) + ": " + state.decks[2].length;
+
+  document.getElementById("pcard1").classList.toggle("active", state.phase === "placing" && state.current === 1);
+  document.getElementById("pcard2").classList.toggle("active", state.phase === "placing" && state.current === 2);
+
+  // Beurt / pending
+  var turnName = document.getElementById("turnName");
+  var pendingCard = document.getElementById("pendingCard");
+  var pendingDesc = document.getElementById("pendingDesc");
+  var msg = document.getElementById("msg");
+
+  if (state.phase === "placing") {
+    turnName.textContent = playerName(state.current) + " (" + colorsLabel(state.current) + ")";
+    if (state.pending) {
+      pendingCard.className = "bigcard";
+      pendingCard.innerHTML = "";
+      var pf = makeFace(state.pending.color, state.pending.value);
+      pf.classList.add("big");
+      pendingCard.appendChild(pf);
+      if (isAI(state.current)) {
+        pendingDesc.innerHTML = "De computer plaatst de <b>" + cardLabel(state.pending) + "</b>…";
+        msg.textContent = playerName(state.current) + " (computer) denkt na…";
+      } else {
+        pendingDesc.innerHTML = "Plaats de <b>" + cardLabel(state.pending) +
+          "</b>.<br>Klik op een gemarkeerd vakje (omlijnd = aangrenzend leeg, omrand = bovenop een lagere kaart).";
+        msg.textContent = playerName(state.current) + " is aan de beurt.";
+      }
+    } else {
+      pendingCard.className = "bigcard placeholder";
+      pendingCard.innerHTML = "—";
+      pendingDesc.textContent = "";
+    }
+  } else {
+    turnName.textContent = "Ronde afgelopen";
+    pendingCard.className = "bigcard placeholder";
+    pendingCard.innerHTML = "—";
+    pendingDesc.textContent = "";
+    msg.textContent = "";
+  }
+
+  renderBoard();
+  renderLog();
+}
+
+function shortName(p) {
+  var n = playerName(p);
+  return n.length > 8 ? "S" + p : n;
+}
+
+function renderBoard() {
+  var grid = document.getElementById("grid");
+  grid.innerHTML = "";
+
+  var bb = state.bbox || { minR: 0, maxR: 0, minC: 0, maxC: 0 };
+  var minR = bb.minR - 1, maxR = bb.maxR + 1;
+  var minC = bb.minC - 1, maxC = bb.maxC + 1;
+  var nCols = maxC - minC + 1;
+  grid.style.gridTemplateColumns = "repeat(" + nCols + ", var(--cell))";
+
+  var winSet = new Set();
+  if (state.winCells) state.winCells.forEach(function (c) { winSet.add(c[0] + "," + c[1]); });
+
+  for (var r = minR; r <= maxR; r++) {
+    for (var c = minC; c <= maxC; c++) {
+      var key = r + "," + c;
+      var cell = document.createElement("div");
+      cell.className = "cell";
+      var top = topCard(key);
+
+      if (top) {
+        cell.classList.add("occupied");
+        cell.appendChild(makeFace(top.color, top.value));
+        var stack = state.board.get(key);
+        if (stack.length > 1) {
+          var badge = document.createElement("span");
+          badge.className = "stackbadge";
+          badge.textContent = "×" + stack.length;
+          cell.appendChild(badge);
+        }
+        if (state.legal.covers.has(key)) {
+          cell.classList.add("legal", "cover");
+          attachClick(cell, key);
+        }
+      } else {
+        cell.classList.add("empty");
+        if (state.legal.empties.has(key)) {
+          cell.classList.add("legal");
+          attachClick(cell, key);
+        }
+      }
+
+      if (winSet.has(key)) cell.classList.add("win");
+      grid.appendChild(cell);
+    }
+  }
+}
+
+function attachClick(cell, key) {
+  cell.addEventListener("click", function () { placeAt(key); });
+}
+
+function renderLog() {
+  var log = document.getElementById("log");
+  log.innerHTML = "";
+  state.log.forEach(function (line) {
+    var div = document.createElement("div");
+    div.textContent = line;
+    log.appendChild(div);
+  });
+}
+
+// ---- Overlay ----
+function showOverlay(title, text, btnLabel, onClick) {
+  document.getElementById("modalTitle").textContent = title;
+  document.getElementById("modalText").textContent = text;
+  var btn = document.getElementById("modalBtn");
+  btn.textContent = btnLabel;
+  btn.onclick = onClick;
+  document.getElementById("overlay").classList.add("show");
+}
+function hideOverlay() {
+  document.getElementById("overlay").classList.remove("show");
+}
+
+// ---- Computer-tegenstander ----
+function playerType(p) {
+  var el = document.getElementById("ptype" + p);
+  return el ? el.value : "human";
+}
+function isAI(p) { return playerType(p) !== "human"; }
+
+function maybeScheduleAI() {
+  if (state.phase !== "placing" || !state.pending || !isAI(state.current)) return;
+  var token = ++state.aiToken;      // verouderde timers worden hiermee ongeldig
+  var st = state;
+  var lvl = playerType(state.current);
+  var delay = lvl === "server" ? 60 : lvl === "easy" ? 350 : 550;
+  setTimeout(function () { runAI(token, st); }, delay);
+}
+
+function runAI(token, st) {
+  if (st !== state || token !== state.aiToken) return;     // verouderd of nieuw spel
+  if (state.phase !== "placing" || !state.pending || !isAI(state.current)) return;
+  var legal = Array.from(state.legal.empties).concat(Array.from(state.legal.covers));
+  if (legal.length === 0) return;
+  if (playerType(state.current) === "server") { fetchServerMove(token, st); return; }
+  var key = chooseAIMove(playerType(state.current), legal);
+  if (key) placeAt(key);
+}
+
+// Vraagt de zet op bij de lokale AI-server (python3 server.py). Valt terug op
+// de lokale "onmenselijke" AI als de server niet bereikbaar is.
+function fetchServerMove(token, st) {
+  var board = [];
+  state.board.forEach(function (stack, key) {
+    var t = stack[stack.length - 1];
+    var p = key.split(",");
+    board.push({ r: parseInt(p[0], 10), c: parseInt(p[1], 10), color: t.color, value: t.value });
+  });
+  var payload = {
+    current: state.current,
+    pending: { color: state.pending.color, value: state.pending.value },
+    board: board,
+    decks: { "1": state.decks[1], "2": state.decks[2] }
+  };
+  fetch("/ai", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  }).then(function (r) { return r.json(); }).then(function (data) {
+    if (st !== state || token !== state.aiToken) return;            // verouderd
+    if (state.phase !== "placing" || !state.pending) return;
+    if (data.error) throw new Error(data.error);
+    var key = data.r + "," + data.c;
+    if (state.legal.empties.has(key) || state.legal.covers.has(key)) {
+      placeAt(key);
+    } else {                                                        // onverwacht: pak een legale zet
+      var any = Array.from(state.legal.empties).concat(Array.from(state.legal.covers))[0];
+      if (any) placeAt(any);
+    }
+  }).catch(function (e) {
+    if (st !== state || token !== state.aiToken) return;
+    pushLog("AI-server onbereikbaar (" + e.message + ") — val terug op lokale AI. Start: python3 server.py");
+    var legal = Array.from(state.legal.empties).concat(Array.from(state.legal.covers));
+    if (legal.length) { var k = chooseAIMove("super", legal); if (k) placeAt(k); }
+  });
+}
+
+// --- Simulatie-helpers (werken op een lichte 'topkaart'-kopie van het bord) ---
+function topGridFromBoard() {
+  var g = new Map();
+  state.board.forEach(function (stack, key) {
+    var t = stack[stack.length - 1];
+    g.set(key, { color: t.color, value: t.value });
+  });
+  return g;
+}
+function gridColor(g, r, c) {
+  var t = g.get(r + "," + c);
+  return t ? t.color : null;
+}
+function simFindWin(g, r, c, color) {
+  for (var d = 0; d < WIN_DIRS.length; d++) {
+    var dr = WIN_DIRS[d][0], dc = WIN_DIRS[d][1], len = 1, nr, nc;
+    nr = r + dr; nc = c + dc;
+    while (gridColor(g, nr, nc) === color) { len++; nr += dr; nc += dc; }
+    nr = r - dr; nc = c - dc;
+    while (gridColor(g, nr, nc) === color) { len++; nr -= dr; nc -= dc; }
+    if (len >= 5) return true;
+  }
+  return false;
+}
+function runLenAt(g, r, c, color) {
+  var best = 1;
+  for (var d = 0; d < WIN_DIRS.length; d++) {
+    var dr = WIN_DIRS[d][0], dc = WIN_DIRS[d][1], len = 1, nr, nc;
+    nr = r + dr; nc = c + dc;
+    while (gridColor(g, nr, nc) === color) { len++; nr += dr; nc += dc; }
+    nr = r - dr; nc = c - dc;
+    while (gridColor(g, nr, nc) === color) { len++; nr -= dr; nc -= dc; }
+    if (len > best) best = len;
+  }
+  return best;
+}
+function simBBoxOf(g) {
+  var bb = null;
+  g.forEach(function (_, key) {
+    var p = key.split(","), r = parseInt(p[0], 10), c = parseInt(p[1], 10);
+    if (!bb) bb = { minR: r, maxR: r, minC: c, maxC: c };
+    else {
+      bb.minR = Math.min(bb.minR, r); bb.maxR = Math.max(bb.maxR, r);
+      bb.minC = Math.min(bb.minC, c); bb.maxC = Math.max(bb.maxC, c);
+    }
+  });
+  return bb;
+}
+function simEmptyTargets(g, bb) {
+  var out = new Set();
+  if (!bb) { out.add("0,0"); return out; }
+  g.forEach(function (_, key) {
+    var p = key.split(","), r = parseInt(p[0], 10), c = parseInt(p[1], 10);
+    for (var i = 0; i < NEIGH8.length; i++) {
+      var nr = r + NEIGH8[i][0], nc = c + NEIGH8[i][1], nk = nr + "," + nc;
+      if (g.has(nk) || out.has(nk)) continue;
+      var mnR = Math.min(bb.minR, nr), mxR = Math.max(bb.maxR, nr);
+      var mnC = Math.min(bb.minC, nc), mxC = Math.max(bb.maxC, nc);
+      if ((mxR - mnR + 1) <= MAX_SIZE && (mxC - mnC + 1) <= MAX_SIZE) out.add(nk);
+    }
+  });
+  return out;
+}
+// Aantal vakjes waar 'colors' een 5-op-een-rij kan voltooien (open dreigingen).
+function countThreatCells(g, colors) {
+  var bb = simBBoxOf(g);
+  if (!bb) return 0;
+  var targets = simEmptyTargets(g, bb);
+  g.forEach(function (t, key) { if (t.value <= 8) targets.add(key); }); // optimistisch dekbaar
+  var threats = new Set();
+  targets.forEach(function (k) {
+    var p = k.split(","), r = parseInt(p[0], 10), c = parseInt(p[1], 10);
+    var prev = g.get(k);
+    for (var i = 0; i < colors.length; i++) {
+      g.set(k, { color: colors[i], value: 9 });
+      if (simFindWin(g, r, c, colors[i])) { threats.add(k); break; }
+    }
+    if (prev) g.set(k, prev); else g.delete(k);
+  });
+  return threats.size;
+}
+// Score van één kandidaatzet (zet wordt tijdelijk op g toegepast en weer teruggedraaid).
+function evalMove(g, key, aiColors, oppColors, pending) {
+  var p = key.split(","), r = parseInt(p[0], 10), c = parseInt(p[1], 10);
+  var prev = g.get(key);
+  g.set(key, { color: pending.color, value: pending.value });
+  var sc;
+  if (simFindWin(g, r, c, pending.color)) {
+    sc = 1e7;                                    // directe winst
+  } else {
+    var off = runLenAt(g, r, c, pending.color);
+    var my = countThreatCells(g, aiColors);
+    var opp = countThreatCells(g, oppColors);
+    sc = off * 5 + my * 1000 - opp * 1200 - (Math.abs(r) + Math.abs(c)) * 0.05;
+  }
+  if (prev) g.set(key, prev); else g.delete(key);
+  return sc;
+}
+function chooseAIMove(level, legal) {
+  if (level === "super") return chooseAIMoveSuper(legal);
+  var aiP = state.current, oppP = otherPlayer(aiP);
+  var aiColors = PLAYER_COLORS[aiP], oppColors = PLAYER_COLORS[oppP];
+  var pending = state.pending;
+  var g = topGridFromBoard();
+
+  if (level === "easy") {
+    for (var i = 0; i < legal.length; i++) {       // pak wel een directe winst
+      var p = legal[i].split(","), r = parseInt(p[0], 10), c = parseInt(p[1], 10);
+      var prev = g.get(legal[i]);
+      g.set(legal[i], { color: pending.color, value: pending.value });
+      var won = simFindWin(g, r, c, pending.color);
+      if (prev) g.set(legal[i], prev); else g.delete(legal[i]);
+      if (won) return legal[i];
+    }
+    return legal[Math.floor(Math.random() * legal.length)];
+  }
+
+  var scored = legal.map(function (k) { return { k: k, s: evalMove(g, k, aiColors, oppColors, pending) }; });
+  scored.sort(function (a, b) { return b.s - a.s; });
+
+  if (level === "normal") {
+    if (scored[0].s >= 1e7) return scored[0].k;    // grijp de winst
+    var top = scored.slice(0, Math.min(3, scored.length));
+    return top[Math.floor(Math.random() * top.length)].k;
+  }
+  // moeilijk: beste zet, willekeurige keuze bij gelijke score
+  var best = scored[0].s;
+  var ties = scored.filter(function (x) { return x.s === best; });
+  return ties[Math.floor(Math.random() * ties.length)].k;
+}
+
+// ====================================================================
+//  "Onmenselijke" computer — expectiminimax met iterative deepening
+//  Houdt rekening met de (bekende) resterende stapels van beide spelers,
+//  dus modelleert de willekeurige trekkingen als kansknopen.
+// ====================================================================
+var SUPER_BUDGET_MS = 700;   // tijdsbudget per zet
+var SUPER_MAX_PLY = 6;       // diepte-bovengrens (zelden gehaald)
+var SUPER_K = 5;             // plaatsingen per knoop bij diepere lagen
+var SUPER_CHANCE_CAP = 6;    // verschillende trekkingen per kansknoop
+var WIN_SCORE = 1e6;
+var WIN_W = [0, 1, 8, 40, 200]; // gewicht per aantal kaarten in een 5-venster
+
+function deckMultiset(arr) {
+  var m = new Map();
+  arr.forEach(function (c) {
+    var k = c.color + "," + c.value;
+    m.set(k, (m.get(k) || 0) + 1);
+  });
+  return m;
+}
+function deckDecrement(m, key) {
+  var n = new Map(m);
+  var v = (n.get(key) || 0) - 1;
+  if (v <= 0) n.delete(key); else n.set(key, v);
+  return n;
+}
+function deckDistinct(m) {
+  var out = [];
+  m.forEach(function (cnt, key) {
+    var p = key.split(",");
+    out.push({ color: p[0], value: parseInt(p[1], 10), count: cnt, key: key });
+  });
+  return out;
+}
+function simLegalMoves(g, value) {
+  var bb = simBBoxOf(g);
+  var empties = simEmptyTargets(g, bb);
+  var covers = new Set();
+  g.forEach(function (t, key) { if (t.value < value) covers.add(key); });
+  return { empties: empties, covers: covers };
+}
+
+// Statische evaluatie (vanuit AI-perspectief). Telt alle 5-vensters die
+// (a) minstens één kaart bevatten en (b) binnen een 6x6 te realiseren zijn.
+function evalBoard(g, aiSet, oppSet) {
+  var bb = simBBoxOf(g);
+  if (!bb) return 0;
+  var score = 0;
+  var seen = new Set();
+  g.forEach(function (_, key) {
+    var p = key.split(","), r = parseInt(p[0], 10), c = parseInt(p[1], 10);
+    for (var d = 0; d < WIN_DIRS.length; d++) {
+      var dr = WIN_DIRS[d][0], dc = WIN_DIRS[d][1];
+      for (var off = 0; off < 5; off++) {
+        var sr = r - off * dr, sc = c - off * dc;
+        var wk = d + ":" + sr + "," + sc;
+        if (seen.has(wk)) continue;
+        seen.add(wk);
+        var er = sr + 4 * dr, ec = sc + 4 * dc;
+        var cMinR = Math.min(bb.minR, sr, er), cMaxR = Math.max(bb.maxR, sr, er);
+        var cMinC = Math.min(bb.minC, sc, ec), cMaxC = Math.max(bb.maxC, sc, ec);
+        if ((cMaxR - cMinR + 1) > MAX_SIZE || (cMaxC - cMinC + 1) > MAX_SIZE) continue;
+        var ai = 0, opp = 0;
+        for (var k = 0; k < 5; k++) {
+          var col = gridColor(g, sr + k * dr, sc + k * dc);
+          if (col === null) continue;
+          if (aiSet.has(col)) ai++; else opp++;
+        }
+        if (ai > 0 && opp > 0) continue;          // gemengd venster = dood
+        if (ai > 0) score += WIN_W[ai];
+        else if (opp > 0) score -= WIN_W[opp] * 1.1; // verdediging iets zwaarder
+      }
+    }
+  });
+  return score;
+}
+
+function chooseAIMoveSuper(legal) {
+  var aiP = state.current, oppP = otherPlayer(aiP);
+  var aiSet = new Set(PLAYER_COLORS[aiP]);
+  var oppSet = new Set(PLAYER_COLORS[oppP]);
+  var pending = state.pending;
+  var rootG = topGridFromBoard();
+  var rootDecks = {};
+  rootDecks[aiP] = deckMultiset(state.decks[aiP]);   // AI heeft pending al getrokken
+  rootDecks[oppP] = deckMultiset(state.decks[oppP]);
+  var deadline = Date.now() + SUPER_BUDGET_MS;
+  function timeUp() { return Date.now() > deadline; }
+
+  // Directe winst? Meteen pakken.
+  for (var i = 0; i < legal.length; i++) {
+    var pp = legal[i].split(","), r0 = parseInt(pp[0], 10), c0 = parseInt(pp[1], 10);
+    var prev0 = rootG.get(legal[i]);
+    rootG.set(legal[i], { color: pending.color, value: pending.value });
+    var won0 = simFindWin(rootG, r0, c0, pending.color);
+    if (prev0) rootG.set(legal[i], prev0); else rootG.delete(legal[i]);
+    if (won0) return legal[i];
+  }
+
+  // Goedkope ordening van zetten (lengte van eigen rij na de zet).
+  function orderMoves(g, pend, mover, maxPly2, ply) {
+    var lm = simLegalMoves(g, pend.value);
+    var moves = Array.from(lm.empties).concat(Array.from(lm.covers));
+    var scored = moves.map(function (k) {
+      var p = k.split(","), r = parseInt(p[0], 10), c = parseInt(p[1], 10);
+      var prev = g.get(k);
+      g.set(k, { color: pend.color, value: pend.value });
+      var win = simFindWin(g, r, c, pend.color);
+      var sv = win ? 1e9 : runLenAt(g, r, c, pend.color);
+      if (prev) g.set(k, prev); else g.delete(k);
+      return { k: k, r: r, c: c, sv: sv };
+    });
+    // Altijd de sterkste zetten van de speler-aan-zet eerst (winsten bovenaan),
+    // ook bij de tegenstander (MIN): anders kan de top-K een winnend
+    // (tegen)antwoord weglaten en wordt een dreiging gemist.
+    scored.sort(function (a, b) { return b.sv - a.sv; });
+    var cap = (ply === 1) ? scored.length : SUPER_K;
+    return scored.slice(0, Math.min(cap, scored.length));
+  }
+
+  function place(g, decks, mover, pend, ply, maxPly) {
+    var other = otherPlayer(mover);
+    var moves = orderMoves(g, pend, mover, maxPly, ply);
+    if (moves.length === 0) {
+      if (ply >= maxPly || timeUp()) return evalBoard(g, aiSet, oppSet);
+      return chance(g, decks, other, ply + 1, maxPly);
+    }
+    var maximizing = (mover === aiP);
+    var best = maximizing ? -Infinity : Infinity;
+    for (var i = 0; i < moves.length; i++) {
+      var mv = moves[i];
+      var prev = g.get(mv.k);
+      g.set(mv.k, { color: pend.color, value: pend.value });
+      var val;
+      if (simFindWin(g, mv.r, mv.c, pend.color)) {
+        val = maximizing ? (WIN_SCORE - ply) : -(WIN_SCORE - ply);
+      } else if (ply >= maxPly || timeUp()) {
+        val = evalBoard(g, aiSet, oppSet);
+      } else {
+        val = chance(g, decks, other, ply + 1, maxPly);
+      }
+      if (prev) g.set(mv.k, prev); else g.delete(mv.k);
+      if (maximizing) { if (val > best) best = val; }
+      else { if (val < best) best = val; }
+      if (timeUp()) break;
+    }
+    return best;
+  }
+
+  // Kansknoop: 'mover' trekt een willekeurige kaart uit zijn stapel.
+  function chance(g, decks, mover, ply, maxPly) {
+    if (ply > maxPly || timeUp()) return evalBoard(g, aiSet, oppSet);
+    var m = decks[mover];
+    var total = 0;
+    m.forEach(function (cnt) { total += cnt; });
+    if (total === 0) return evalBoard(g, aiSet, oppSet);   // geen kaarten meer
+    var dist = deckDistinct(m);
+    dist.sort(function (a, b) { return b.count - a.count; });
+    var capN = Math.min(SUPER_CHANCE_CAP, dist.length);
+    var capTotal = 0;
+    for (var i = 0; i < capN; i++) capTotal += dist[i].count;
+    var exp = 0;
+    for (var j = 0; j < capN; j++) {
+      var card = { color: dist[j].color, value: dist[j].value };
+      var prob = dist[j].count / capTotal;
+      var decks2 = {};
+      decks2[mover] = deckDecrement(m, dist[j].key);
+      decks2[otherPlayer(mover)] = decks[otherPlayer(mover)];
+      exp += prob * place(g, decks2, mover, card, ply, maxPly);
+      if (timeUp()) break;
+    }
+    return exp;
+  }
+
+  // Iterative deepening op de wortel.
+  var bestMove = legal[0];
+  for (var maxPly = 2; maxPly <= SUPER_MAX_PLY; maxPly++) {
+    if (timeUp()) break;
+    var rootMoves = orderMoves(rootG, pending, aiP, maxPly, 1);
+    var rootBest = -Infinity, rootBestMove = null, aborted = false;
+    for (var i2 = 0; i2 < rootMoves.length; i2++) {
+      var mv = rootMoves[i2];
+      var prev = rootG.get(mv.k);
+      rootG.set(mv.k, { color: pending.color, value: pending.value });
+      // (directe winst is hierboven al afgevangen)
+      var val = chance(rootG, rootDecks, oppP, 2, maxPly);
+      if (prev) rootG.set(mv.k, prev); else rootG.delete(mv.k);
+      if (val > rootBest) { rootBest = val; rootBestMove = mv.k; }
+      if (timeUp()) { aborted = true; break; }
+    }
+    if (rootBestMove !== null) bestMove = rootBestMove;
+    if (aborted) break;
+  }
+  return bestMove;
+}
+
+// ---- Init ----
+document.getElementById("newgame").addEventListener("click", function () {
+  if (confirm("Nieuw spel starten? De huidige stand gaat verloren.")) newMatch();
+});
+document.getElementById("name1").addEventListener("input", render);
+document.getElementById("name2").addEventListener("input", render);
+document.getElementById("ptype1").addEventListener("change", function () { render(); maybeScheduleAI(); });
+document.getElementById("ptype2").addEventListener("change", function () { render(); maybeScheduleAI(); });
+
+newMatch();
+</script>
+</body>
+</html>

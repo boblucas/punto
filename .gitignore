@@ -1,0 +1,17 @@
+# Compiled binaries
+solver/psolve
+solver/psolve_s3r6
+solver/psolve_s3r7
+solver/psolve_s3r8
+solver/psolve_verify8
+ai/punto_ai
+
+# Runtime logs, proof checkpoints, recorded games
+*.log
+*.out
+*.proof
+*.idx
+*.jsonl
+__pycache__/
+*.pyc
+.DS_Store
